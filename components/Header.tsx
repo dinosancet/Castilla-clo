@@ -33,7 +33,7 @@ export default function Header({ products }: { products: Product[] }) {
     const t = q.trim().toLowerCase();
     if (!t) return [];
     return products
-      .filter((p) => `${p.name} ${CATEGORIES[p.category].label} ${p.description}`.toLowerCase().includes(t))
+      .filter((p) => `${p.name} ${p.colorName} ${CATEGORIES[p.category].label} ${p.description}`.toLowerCase().includes(t))
       .slice(0, 8);
   }, [q, products]);
 

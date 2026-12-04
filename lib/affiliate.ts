@@ -58,7 +58,7 @@ export async function afterOrder(orderId: string, items: OrderItem[], customer: 
   }
 
   const productIds = [...new Set(items.map((i) => i.productId))];
-  const eligible = await db`SELECT id, name FROM products WHERE id = ANY(${productIds}) AND commission_percent > 0`;
+  const eligible = await db`SELECT id FROM products WHERE id = ANY(${productIds}) AND commission_percent > 0`;
   if (!eligible.length) return { token: null as string | null, links: [] as BuyerLink[] };
 
   const [creator] = await db`
@@ -72,7 +72,7 @@ export async function afterOrder(orderId: string, items: OrderItem[], customer: 
       ON CONFLICT (creator_id, product_id) DO NOTHING`;
   }
   const links = await db`
-    SELECT l.code, l.product_id, p.name FROM affiliate_links l JOIN products p ON p.id = l.product_id
+    SELECT l.code, l.product_id, (CASE WHEN p.color_name <> '' AND position(lower(p.color_name) in lower(p.name)) = 0 THEN p.name || ' (' || p.color_name || ')' ELSE p.name END) AS name FROM affiliate_links l JOIN products p ON p.id = l.product_id
     WHERE l.creator_id = ${creator.id} AND l.product_id = ANY(${eligible.map((p) => p.id as string)})`;
   return { token: creator.token as string, links: links.map((l) => ({ code: l.code, productId: l.product_id, productName: l.name })) };
 }
@@ -81,7 +81,7 @@ export async function afterOrder(orderId: string, items: OrderItem[], customer: 
 export async function linksForOrder(email: string, productIds: string[]) {
   await ready();
   const rows = await sql()`
-    SELECT l.code, l.product_id, p.name, c.token FROM creators c
+    SELECT l.code, l.product_id, (CASE WHEN p.color_name <> '' AND position(lower(p.color_name) in lower(p.name)) = 0 THEN p.name || ' (' || p.color_name || ')' ELSE p.name END) AS name, c.token FROM creators c
     JOIN affiliate_links l ON l.creator_id = c.id JOIN products p ON p.id = l.product_id
     WHERE c.email = ${email.toLowerCase()} AND c.active AND l.product_id = ANY(${productIds})`;
   return { token: (rows[0]?.token as string) ?? null, links: rows.map((r) => ({ code: r.code, productId: r.product_id, productName: r.name })) as BuyerLink[] };
@@ -92,7 +92,7 @@ function commissionRows(holdDays: number, creatorId: string | null) {
   const db = sql();
   return db`
     SELECT cm.*, o.status AS order_status, o.shipped_at,
-      COALESCE(p.name, l.product_id) AS product_name,
+      COALESCE((CASE WHEN p.color_name <> '' AND position(lower(p.color_name) in lower(p.name)) = 0 THEN p.name || ' (' || p.color_name || ')' ELSE p.name END), l.product_id) AS product_name,
       CASE
         WHEN cm.paid_at IS NOT NULL THEN 'ausgezahlt'
         WHEN o.status IN ('storniert','retourniert') THEN 'storniert'
@@ -117,7 +117,7 @@ const toCommission = (r: Row): Commission => ({
 async function linkStats(creatorId: string | null): Promise<CreatorLink[]> {
   const db = sql();
   const rows = await db`
-    SELECT l.code, l.creator_id, l.product_id, COALESCE(p.name, l.product_id) AS product_name,
+    SELECT l.code, l.creator_id, l.product_id, COALESCE((CASE WHEN p.color_name <> '' AND position(lower(p.color_name) in lower(p.name)) = 0 THEN p.name || ' (' || p.color_name || ')' ELSE p.name END), l.product_id) AS product_name,
       (SELECT count(*) FROM link_clicks k WHERE k.code = l.code)::int AS clicks,
       (SELECT count(*) FROM commissions cm JOIN orders o ON o.id = cm.order_id
         WHERE cm.code = l.code AND o.status NOT IN ('storniert','retourniert'))::int AS sales,

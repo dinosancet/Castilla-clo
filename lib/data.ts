@@ -16,6 +16,9 @@ export function toProduct(r: Row): Product {
     sizeStock: sizeStock,
     stock: Object.values(sizeStock).reduce((a, b) => a + b, 0),
     color: r.color,
+    colorName: r.color_name ?? "",
+    groupKey: r.group_key || r.id,
+    variants: [],
     description: r.description ?? "",
     isNew: !!r.is_new,
     commissionPercent: Number(r.commission_percent ?? 0),
@@ -42,16 +45,32 @@ export function toOrder(r: Row): Order {
   };
 }
 
+/** Fills in the colour variants of each product from the given list. */
+function withVariants(list: Product[], pool: Product[] = list): Product[] {
+  const groups = new Map<string, Product[]>();
+  for (const p of pool) groups.set(p.groupKey, [...(groups.get(p.groupKey) ?? []), p]);
+  return list.map((p) => ({
+    ...p,
+    variants: (groups.get(p.groupKey) ?? [p])
+      .slice()
+      .sort((a, b) => a.colorName.localeCompare(b.colorName, "de") || a.id.localeCompare(b.id))
+      .map((v) => ({ id: v.id, colorName: v.colorName, color: v.color, inStock: v.stock > 0 })),
+  }));
+}
+
 export async function getProducts(): Promise<Product[]> {
   await ready();
   const rows = await sql()`SELECT * FROM products ORDER BY is_new DESC, name`;
-  return rows.map(toProduct);
+  return withVariants(rows.map(toProduct));
 }
 
 export async function getProduct(id: string): Promise<Product | null> {
   await ready();
   const rows = await sql()`SELECT * FROM products WHERE id = ${id}`;
-  return rows[0] ? toProduct(rows[0]) : null;
+  if (!rows[0]) return null;
+  const p = toProduct(rows[0]);
+  const siblings = await sql()`SELECT * FROM products WHERE group_key = ${p.groupKey}`;
+  return withVariants([p], siblings.map(toProduct))[0];
 }
 
 export async function getSettings(): Promise<Settings> {

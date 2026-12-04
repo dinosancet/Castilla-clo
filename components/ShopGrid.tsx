@@ -12,6 +12,13 @@ export default function ShopGrid({ products, title, current }: { products: Produ
   const [dense, setDense] = useState(false);
   const [onlyAvail, setOnlyAvail] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [colors, setColors] = useState<string[]>([]);
+  // Colour filter options: every colour name used in this list, with a sample swatch.
+  const colorOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of products) if (p.colorName.trim() && !m.has(p.colorName.trim())) m.set(p.colorName.trim(), p.color);
+    return [...m].sort((a, b) => a[0].localeCompare(b[0], "de"));
+  }, [products]);
   useEffect(() => {
     try { setDense(localStorage.getItem("castilla-dense") === "1"); } catch {}
   }, []);
@@ -22,12 +29,13 @@ export default function ShopGrid({ products, title, current }: { products: Produ
 
   const list = useMemo(() => {
     let l = onlyAvail ? products.filter((p) => p.stock > 0) : products;
+    if (colors.length) l = l.filter((p) => colors.includes(p.colorName.trim()));
     if (sort === "asc") l = l.slice().sort((a, b) => a.priceCents - b.priceCents);
     else if (sort === "desc") l = l.slice().sort((a, b) => b.priceCents - a.priceCents);
     else if (sort === "new") l = l.slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     else l = sortRecommended(l);
     return l;
-  }, [products, sort, onlyAvail]);
+  }, [products, sort, onlyAvail, colors]);
 
   const chips = [{ href: "/shop", label: "Alle" }, { href: "/shop/neu", label: "Neu" }, ...CATEGORY_KEYS.map((k) => ({ href: `/shop/${CATEGORIES[k].slug}`, label: CATEGORIES[k].label }))];
 
@@ -60,6 +68,18 @@ export default function ShopGrid({ products, title, current }: { products: Produ
         <div className="chips">
           {chips.map((c) => <Link key={c.href} href={c.href} aria-current={current === c.href ? "page" : undefined}>{c.label}</Link>)}
         </div>
+        {colorOptions.length > 1 ? (
+          <div className="chips colorchips" aria-label="Farbe">
+            {colorOptions.map(([name, hex]) => {
+              const on = colors.includes(name);
+              return (
+                <button key={name} type="button" aria-pressed={on} onClick={() => setColors((c) => (on ? c.filter((x) => x !== name) : [...c, name]))}>
+                  <span className="sw" style={{ background: hex }} />{name}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
         <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14 }}>
           <input type="checkbox" checked={onlyAvail} onChange={(e) => setOnlyAvail(e.target.checked)} /> Nur verfügbare Artikel
         </label>

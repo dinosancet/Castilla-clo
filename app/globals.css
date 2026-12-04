@@ -318,3 +318,20 @@ th{font-size:12px;color:var(--muted);font-weight:500;letter-spacing:.06em;text-t
 .fgrid .revoke-btn:hover{background:#E9E2D6;color:#1C1915}
 .gpsr{margin-top:22px;font-size:13px;color:var(--muted);line-height:1.6;border-top:1px solid var(--line);padding-top:16px}
 .gpsr b{color:var(--ink);font-weight:500}
+
+/* Colour variants */
+.tile .cl{font-size:13px;color:var(--muted);margin:-1px 0 2px}
+.swatches{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.swatches .sw{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px rgba(128,128,128,.5);position:relative;display:inline-block}
+.swatches .sw.on{outline:1px solid var(--ink);outline-offset:2px}
+.swatches .sw.out::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--ink);transform:rotate(45deg)}
+.swatches .more{font-size:12px;color:var(--muted)}
+.swatches.big{gap:12px;margin:0 0 22px}
+.swatches.big .sw{width:28px;height:28px}
+.swatches.big .sw.on{outline-offset:3px}
+.swatches.big a.sw:hover{outline:1px solid var(--muted);outline-offset:3px}
+.swatches.big a.sw.on:hover{outline-color:var(--ink)}
+.colorpick .lbl{margin-bottom:10px}
+.colorchips button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:transparent;padding:7px 14px;font-size:13px;cursor:pointer}
+.colorchips button[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.colorchips .sw{width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px rgba(128,128,128,.5)}

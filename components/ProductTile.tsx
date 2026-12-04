@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { eur, type Product } from "@/lib/catalog";
 import GarmentArt from "./GarmentArt";
+import Swatches from "./Swatches";
 
 export default function ProductTile({ p }: { p: Product }) {
   const out = p.stock <= 0;
@@ -20,7 +21,9 @@ export default function ProductTile({ p }: { p: Product }) {
         ) : null}
       </div>
       <div className="nm">{p.name}</div>
+      {p.colorName && p.variants.length < 2 ? <div className="cl">{p.colorName}</div> : null}
       <div className="pr">{eur(p.priceCents)}</div>
+      <Swatches variants={p.variants} current={p.id} />
     </Link>
   );
 }

@@ -8,6 +8,7 @@ import { seller } from "@/lib/legal";
 import AddToCart from "@/components/AddToCart";
 import GarmentArt from "@/components/GarmentArt";
 import ProductTile from "@/components/ProductTile";
+import Swatches from "@/components/Swatches";
 
 export const dynamic = "force-dynamic";
 type Props = { searchParams: Promise<{ id?: string }> };
@@ -24,7 +25,7 @@ export default async function ProductPage({ searchParams }: Props) {
   const [p, all, s] = await Promise.all([getProduct(id), getProducts(), getSettings()]);
   if (!p) notFound();
   const imgs = p.images;
-  const others = all.filter((x) => x.id !== p.id);
+  const others = all.filter((x) => x.groupKey !== p.groupKey);
   const related = [...sortRecommended(others.filter((x) => x.category === p.category)), ...sortRecommended(others.filter((x) => x.category !== p.category))].slice(0, 4);
   const cat = CATEGORIES[p.category];
 
@@ -49,7 +50,13 @@ export default async function ProductPage({ searchParams }: Props) {
           <h1>{p.name}</h1>
           <div className="price">{eur(p.priceCents)}</div>
           <div className="tax">{taxNote(s)}, zzgl. <Link className="textlink" style={{ textTransform: "none", letterSpacing: 0, fontSize: "inherit" }} href="/versand">Versandkosten</Link></div>
-          <AddToCart p={p} />
+          {p.colorName || p.variants.length > 1 ? (
+            <div className="colorpick">
+              <div className="lbl"><span>Farbe{p.colorName ? `: ${p.colorName}` : ""}</span></div>
+              <Swatches variants={p.variants} current={p.id} link max={20} />
+            </div>
+          ) : null}
+          <AddToCart key={p.id} p={p} />
           <div className="mt">
             <details open><summary>Beschreibung</summary><p>{p.description || "Keine Beschreibung vorhanden."}</p></details>
             <details open><summary>Material &amp; Pflege</summary><p>{p.material ? `Material: ${p.material}` : "Materialangabe folgt."}{p.care ? `\n${p.care}` : ""}</p></details>

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { sizesOf, stockOf, type Product } from "@/lib/catalog";
+import { fullName, sizesOf, stockOf, type Product } from "@/lib/catalog";
 import { useCart } from "./Cart";
 
 export default function AddToCart({ p }: { p: Product }) {
@@ -42,7 +42,7 @@ export default function AddToCart({ p }: { p: Product }) {
         disabled={out}
         onClick={() => {
           if (!size) return setErr("Bitte wähle eine Größe.");
-          add({ id: p.id, name: p.name, priceCents: p.priceCents, imageUrl: p.imageUrl, category: p.category, color: p.color, size, maxQty: left });
+          add({ id: p.id, name: fullName(p), priceCents: p.priceCents, imageUrl: p.imageUrl, category: p.category, color: p.color, size, maxQty: left });
         }}
       >
         {out ? "Ausverkauft" : "In den Warenkorb"}

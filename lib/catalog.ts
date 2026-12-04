@@ -14,6 +14,16 @@ export function categoryFromSlug(slug: string): Category | null {
   return hit ?? null;
 }
 
+export type Variant = { id: string; colorName: string; color: string; inStock: boolean };
+
+export const COLOR_SUGGESTIONS = ["Schwarz", "Weiß", "Creme", "Grau", "Anthrazit", "Navy", "Blau", "Rot", "Bordeaux", "Grün", "Oliv", "Beige", "Braun", "Sand"];
+
+/** Name incl. colour, e.g. "Royalty Hoodie (Grau)", for cart, orders and e-mails. */
+export function fullName(p: Pick<Product, "name" | "colorName">) {
+  const c = p.colorName.trim();
+  return c && !p.name.toLowerCase().includes(c.toLowerCase()) ? `${p.name} (${c})` : p.name;
+}
+
 export type Product = {
   id: string;
   name: string;
@@ -24,7 +34,14 @@ export type Product = {
   sizeStock: Record<string, number>;
   /** Sum over all sizes. */
   stock: number;
+  /** Colour of the swatch and of the drawn placeholder (hex). */
   color: string;
+  /** Colour name shown to customers, e.g. "Schwarz". Empty = no colour shown. */
+  colorName: string;
+  /** Same value = same model in different colours. */
+  groupKey: string;
+  /** All colours of this model (including this product), in display order. */
+  variants: Variant[];
   description: string;
   isNew: boolean;
   /** Commission for creators in percent of the item price (0 = no links). */

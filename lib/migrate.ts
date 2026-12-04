@@ -110,6 +110,12 @@ CREATE TABLE IF NOT EXISTS withdrawals (
 ALTER TABLE withdrawals ENABLE ROW LEVEL SECURITY;
 -- Shipping now always costs money: remove an old "free shipping" banner.
 UPDATE settings SET data = data || '{"banner":""}'::jsonb WHERE data->>'banner' ILIKE '%kostenlos%versand%';
+
+-- v6: colour variants. Products with the same group_key are the same model in different colours.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS color_name text NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS group_key text NOT NULL DEFAULT '';
+UPDATE products SET group_key = id WHERE group_key = '';
+CREATE INDEX IF NOT EXISTS products_group_idx ON products (group_key);
 `;
 
 let done: Promise<void> | null = null;

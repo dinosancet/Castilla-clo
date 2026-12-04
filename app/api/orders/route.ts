@@ -9,7 +9,7 @@ import { getOrder, getSettings } from "@/lib/data";
 import { afterOrder } from "@/lib/affiliate";
 import { sendOrderConfirmation } from "@/lib/mail";
 import { REF_COOKIE } from "@/lib/site";
-import { shippingFor, sizesOf, stockOf, type OrderItem } from "@/lib/catalog";
+import { fullName, shippingFor, sizesOf, stockOf, type OrderItem } from "@/lib/catalog";
 
 const OrderInput = z.object({
   items: z
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     const p = products.get(i.id);
     if (!p) return NextResponse.json({ error: "Ein Artikel in deinem Warenkorb ist nicht mehr verfügbar." }, { status: 409 });
     if (!sizesOf(p).includes(i.size)) return NextResponse.json({ error: `Die Größe ${i.size} gibt es für ${p.name} nicht.` }, { status: 409 });
-    orderItems.push({ productId: p.id, name: p.name, size: i.size, qty: i.qty, priceCents: p.priceCents });
+    orderItems.push({ productId: p.id, name: fullName(p), size: i.size, qty: i.qty, priceCents: p.priceCents });
     const key = `${p.id}\u0000${i.size}`;
     const prev = perSize.get(key);
     perSize.set(key, { productId: p.id, size: i.size, qty: (prev?.qty ?? 0) + i.qty });

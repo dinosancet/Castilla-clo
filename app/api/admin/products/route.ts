@@ -34,8 +34,8 @@ export async function POST(req: Request) {
   const db = sql();
   const id = slugify(p.name);
   await db`
-    INSERT INTO products (id, name, price_cents, category, sizes, size_stock, stock, color, description, is_new, commission_percent, material, care, images, image_url, image_url2)
-    VALUES (${id}, ${p.name}, ${p.priceCents}, ${p.category}, ${c.sizes}, ${db.json(c.sizeStock)}, ${c.stock}, ${p.color},
+    INSERT INTO products (id, name, price_cents, category, sizes, size_stock, stock, color, color_name, group_key, description, is_new, commission_percent, material, care, images, image_url, image_url2)
+    VALUES (${id}, ${p.name}, ${p.priceCents}, ${p.category}, ${c.sizes}, ${db.json(c.sizeStock)}, ${c.stock}, ${p.color}, ${p.colorName}, ${p.groupKey || id},
             ${p.description}, ${p.isNew}, ${p.commissionPercent}, ${p.material}, ${p.care}, ${p.images}, ${c.imageUrl}, ${c.imageUrl2})`;
   return NextResponse.json({ id });
 }
@@ -51,9 +51,14 @@ export async function PUT(req: Request) {
   const { p, c } = r;
   await ready();
   const db = sql();
+  if (!p.groupKey) {
+    // "Own model": keep the id as key, unless other colours still point to it — then start a fresh one.
+    const [{ n }] = await db`SELECT count(*)::int AS n FROM products WHERE group_key = ${id} AND id <> ${id}`;
+    p.groupKey = n ? `${id}-${randomBytes(3).toString("hex")}` : id;
+  }
   const rows = await db`
     UPDATE products SET name = ${p.name}, price_cents = ${p.priceCents}, category = ${p.category}, sizes = ${c.sizes},
-      size_stock = ${db.json(c.sizeStock)}, stock = ${c.stock}, color = ${p.color}, description = ${p.description},
+      size_stock = ${db.json(c.sizeStock)}, stock = ${c.stock}, color = ${p.color}, color_name = ${p.colorName}, group_key = ${p.groupKey || id}, description = ${p.description},
       is_new = ${p.isNew}, commission_percent = ${p.commissionPercent}, material = ${p.material}, care = ${p.care}, images = ${p.images}, image_url = ${c.imageUrl}, image_url2 = ${c.imageUrl2}, updated_at = now()
     WHERE id = ${id} RETURNING id`;
   if (!rows.length) return NextResponse.json({ error: "Produkt nicht gefunden." }, { status: 404 });

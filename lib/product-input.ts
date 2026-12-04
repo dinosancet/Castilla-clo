@@ -12,6 +12,9 @@ export const ProductInput = z.object({
     .max(20)
     .refine((list) => new Set(list.map((s) => s.name.toLowerCase())).size === list.length, "Jede Größe darf nur einmal vorkommen."),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  colorName: z.string().trim().max(40).default(""),
+  /** Model this product belongs to; empty = its own model. */
+  groupKey: z.string().trim().max(80).default(""),
   description: z.string().max(4000),
   isNew: z.boolean(),
   material: z.string().trim().max(300).default(""),

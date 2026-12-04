@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useRouter } from "next/navigation";
 import { Fragment, useState } from "react";
-import { CATEGORIES, CATEGORY_KEYS, COMMISSION_LABEL, FINAL_STATUSES, MAX_IMAGES, STATUS_LABEL, eur, sizesOf, stockOf, type Category, type Commission, type Creator, type CreatorLink, type Order, type OrderStatus, type Product, type Settings, type Withdrawal, LEGAL_PAGES, type LegalPage } from "@/lib/catalog";
+import { CATEGORIES, CATEGORY_KEYS, COLOR_SUGGESTIONS, COMMISSION_LABEL, FINAL_STATUSES, MAX_IMAGES, STATUS_LABEL, eur, sizesOf, stockOf, type Category, type Commission, type Creator, type CreatorLink, type Order, type OrderStatus, type Product, type Settings, type Withdrawal, LEGAL_PAGES, type LegalPage } from "@/lib/catalog";
 import { reframeExisting, uploadImage } from "@/lib/image-client";
 import type { CustomerRow } from "@/lib/customer";
 
@@ -102,8 +102,9 @@ function PhotoSlot({ label, url, onChange, maxEdge, setMsg }: { label: string; u
 }
 
 type SizeRow = { key: number; name: string; stock: string };
-type Draft = { id: string | null; name: string; price: string; commission: string; category: Category; sizes: SizeRow[]; color: string; description: string; material: string; care: string; isNew: boolean; images: string[] };
+type Draft = { id: string | null; name: string; price: string; commission: string; category: Category; sizes: SizeRow[]; color: string; colorName: string; group: string; originalGroup: string; description: string; material: string; care: string; isNew: boolean; images: string[] };
 let rowKey = 1;
+const OWN = "__own__";
 const row = (name: string, stock = "0"): SizeRow => ({ key: rowKey++, name, stock });
 const PRESETS: Record<string, string[]> = {
   "S–XL": ["S", "M", "L", "XL"],
@@ -111,7 +112,7 @@ const PRESETS: Record<string, string[]> = {
   "One Size": ["One Size"],
   "Hosen 28–36": ["28", "30", "32", "34", "36"],
 };
-const emptyDraft = (): Draft => ({ id: null, name: "", price: "", commission: "10", category: "hoodie", sizes: PRESETS["S–XL"].map((n) => row(n)), color: "#2a2622", description: "", material: "", care: "", isNew: false, images: [] });
+const emptyDraft = (): Draft => ({ id: null, name: "", price: "", commission: "10", category: "hoodie", sizes: PRESETS["S–XL"].map((n) => row(n)), color: "#2a2622", colorName: "", group: OWN, originalGroup: "", description: "", material: "", care: "", isNew: false, images: [] });
 
 function PhotoManager({ images, onChange, setMsg }: { images: string[]; onChange: (imgs: string[]) => void; setMsg: (m: { ok: boolean; text: string } | null) => void }) {
   const [busy, setBusy] = useState(0);
@@ -238,13 +239,30 @@ function ProductsPanel({ products, onChange }: { products: Product[]; onChange: 
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
 
+  // Models with their colours, for the "belongs to model" choice.
+  const groups = new Map<string, Product[]>();
+  for (const p of products) groups.set(p.groupKey, [...(groups.get(p.groupKey) ?? []), p]);
+  const othersIn = (key: string, self: string | null) => (groups.get(key) ?? []).filter((x) => x.id !== self);
+
   function edit(p: Product) {
     setD({
       id: p.id, name: p.name, price: (p.priceCents / 100).toFixed(2), commission: String(p.commissionPercent), category: p.category,
       sizes: sizesOf(p).map((n) => row(n, String(stockOf(p, n)))),
-      color: p.color, description: p.description, material: p.material, care: p.care, isNew: p.isNew, images: p.images,
+      color: p.color, colorName: p.colorName, group: othersIn(p.groupKey, p.id).length ? p.groupKey : OWN, originalGroup: p.groupKey,
+      description: p.description, material: p.material, care: p.care, isNew: p.isNew, images: p.images,
     });
     setMsg(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  /** New draft for the same model in another colour: copies texts, price and sizes; photos and stock start empty. */
+  function addColor(p: Product) {
+    setD({
+      id: null, name: p.name, price: (p.priceCents / 100).toFixed(2), commission: String(p.commissionPercent), category: p.category,
+      sizes: sizesOf(p).map((n) => row(n, "0")),
+      color: "#2a2622", colorName: "", group: p.groupKey, originalGroup: "",
+      description: p.description, material: p.material, care: p.care, isNew: p.isNew, images: [],
+    });
+    setMsg({ ok: true, text: `Neue Farbe für „${p.name}“: Farbe benennen, Fotos und Bestand eintragen, dann anlegen.` });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   async function save(e: React.FormEvent) {
@@ -258,7 +276,9 @@ function ProductsPanel({ products, onChange }: { products: Product[]; onChange: 
     if (!Number.isFinite(commissionPercent) || commissionPercent < 0 || commissionPercent > 90) return setMsg({ ok: false, text: "Die Provision muss zwischen 0 und 90 % liegen." });
     setBusy(true);
     setMsg(null);
-    const body = { name: d.name.trim(), priceCents: price, commissionPercent, category: d.category, sizes, color: d.color, description: d.description.trim(), material: d.material.trim(), care: d.care.trim(), isNew: d.isNew, images: d.images };
+    // "Own model": keep the current key if nothing else uses it, otherwise let the server start a new one.
+    const groupKey = d.group !== OWN ? d.group : d.id && d.originalGroup && !othersIn(d.originalGroup, d.id).length ? d.originalGroup : "";
+    const body = { name: d.name.trim(), priceCents: price, commissionPercent, category: d.category, sizes, color: d.color, colorName: d.colorName.trim(), groupKey, description: d.description.trim(), material: d.material.trim(), care: d.care.trim(), isNew: d.isNew, images: d.images };
     try {
       if (d.id) await send(`/api/admin/products?id=${encodeURIComponent(d.id)}`, "PUT", body);
       else await send("/api/admin/products", "POST", body);
@@ -286,7 +306,22 @@ function ProductsPanel({ products, onChange }: { products: Product[]; onChange: 
             {CATEGORY_KEYS.map((k) => <option key={k} value={k}>{CATEGORIES[k].label}</option>)}
           </select>
         </label>
-        <label className="l">Farbe der Platzhalter-Grafik<input className="field" type="color" value={d.color} onChange={(e) => set("color", e.target.value)} style={{ height: 46, padding: 4 }} /></label>
+        <label className="l">Farbe (Name im Shop)
+          <input className="field" list="color-names" value={d.colorName} onChange={(e) => set("colorName", e.target.value)} placeholder="z. B. Schwarz" />
+          <datalist id="color-names">{COLOR_SUGGESTIONS.map((c) => <option key={c} value={c} />)}</datalist>
+        </label>
+        <label className="l">Farbton (Farbpunkt im Shop)
+          <input className="field" type="color" value={d.color} onChange={(e) => set("color", e.target.value)} style={{ height: 46, padding: 4 }} />
+        </label>
+        <label className="l full">Gehört zu Modell
+          <select className="field" value={d.group} onChange={(e) => set("group", e.target.value)}>
+            <option value={OWN}>Eigenes Modell (bzw. erste Farbe eines Modells)</option>
+            {[...groups].filter(([key]) => othersIn(key, d.id).length).map(([key, list]) => (
+              <option key={key} value={key}>Weitere Farbe von: {othersIn(key, d.id).map((x) => x.colorName ? `${x.name} (${x.colorName})` : x.name).join(", ")}</option>
+            ))}
+          </select>
+          <span className="small">Produkte desselben Modells erscheinen im Shop als Farbauswahl. Jede Farbe hat eigene Fotos und eigenen Bestand.</span>
+        </label>
         <label className="l">Provision für Creator (%)
           <input className="field" inputMode="decimal" value={d.commission} onChange={(e) => set("commission", e.target.value)} placeholder="0 = keine Provisionslinks" />
           <span className="small">
@@ -323,9 +358,9 @@ function ProductsPanel({ products, onChange }: { products: Product[]; onChange: 
         <table>
           <thead><tr><th>Produkt</th><th>Kategorie</th><th>Preis</th><th>Bestand je Größe</th><th></th></tr></thead>
           <tbody>
-            {products.length ? products.map((p) => (
+            {products.length ? [...products].sort((a, b) => (groups.get(a.groupKey)?.[0]?.name ?? a.name).localeCompare(groups.get(b.groupKey)?.[0]?.name ?? b.name, "de") || a.groupKey.localeCompare(b.groupKey) || a.colorName.localeCompare(b.colorName, "de")).map((p) => (
               <tr key={p.id}>
-                <td>{p.name}{p.isNew ? <> <span className="status">Neu</span></> : null}<div className="small">{p.images.length ? `${p.images.length} ${p.images.length === 1 ? "Foto" : "Fotos"}` : "ohne Foto"} · {p.commissionPercent > 0 ? `${p.commissionPercent.toLocaleString("de-DE")} % Provision` : "keine Provision"}</div></td>
+                <td><span className="swatches" style={{ display: "inline-flex", margin: "0 8px 0 0", verticalAlign: "middle" }}><span className="sw" style={{ background: p.color }} /></span>{p.name}{p.colorName ? <span className="small"> ({p.colorName})</span> : null}{p.variants.length > 1 ? <span className="small"> · {p.variants.length} Farben</span> : null}{p.isNew ? <> <span className="status">Neu</span></> : null}<div className="small">{p.images.length ? `${p.images.length} ${p.images.length === 1 ? "Foto" : "Fotos"}` : "ohne Foto"} · {p.commissionPercent > 0 ? `${p.commissionPercent.toLocaleString("de-DE")} % Provision` : "keine Provision"}</div></td>
                 <td>{CATEGORIES[p.category].label}</td>
                 <td>{eur(p.priceCents)}</td>
                 <td className="stocklist">
@@ -334,7 +369,7 @@ function ProductsPanel({ products, onChange }: { products: Product[]; onChange: 
                     return <span key={s}>{i ? " · " : ""}{s} <b className={n <= 0 ? "zero" : undefined}>{n}</b></span>;
                   })}
                 </td>
-                <td className="row-actions"><button className="link" onClick={() => edit(p)}>Bearbeiten</button><button className="link" onClick={() => del(p)}>Löschen</button></td>
+                <td className="row-actions"><button className="link" onClick={() => edit(p)}>Bearbeiten</button><button className="link" onClick={() => addColor(p)}>Weitere Farbe</button><button className="link" onClick={() => del(p)}>Löschen</button></td>
               </tr>
             )) : <tr><td colSpan={5} className="small">Noch keine Produkte.</td></tr>}
           </tbody>
